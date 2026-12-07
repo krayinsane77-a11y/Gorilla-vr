@@ -1,0 +1,15 @@
+{
+  "name": "Gorilla VR",
+  "short_name": "GorillaVR",
+  "start_url": "/Gorilla-vr/",
+  "display": "standalone",
+  "background_color": "#87CEEB",
+  "theme_color": "#3b7a57",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
