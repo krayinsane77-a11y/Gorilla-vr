@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Gorilla WebXR Prototype</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="manifest" href="manifest.json">
+  <script src="https://aframe.io"></script>
+</head>
+<body>
+  <a-scene background="color: #87CEEB">
+    
+    <!-- Player Rig -->
+    
+      <a-camera position="0 1.6 0" wasd-controls-enabled="false"></a-camera>
+      
+      <!-- Left & Right Quest Controllers -->
+      
+        <a-sphere radius="0.06" color="#4A3525"></a-sphere>
+      
+      
+        <a-sphere radius="0.06" color="#4A3525"></a-sphere>
+      
+    
+
+    <!-- Environment: Floor & Climbing Walls -->
+    <a-plane class="surface" position="0 0 0" rotation="-90 0 0" width="40" height="40" color="#3b7a57"></a-plane>
+    <a-box class="surface" position="0 1 -3" width="3" height="2" depth="1" color="#8B4513"></a-box>
+    <a-box class="surface" position="-2.5 2 -4" width="1.5" height="4" depth="1.5" color="#696969"></a-box>
+    <a-box class="surface" position="2.5 2.5 -4" width="1.5" height="5" depth="1.5" color="#696969"></a-box>
+
+  </a-scene>
+
+  <script>
+    const hands = [];
+
+    AFRAME.registerComponent('gorilla-hand', {
+      init: function () {
+        this.prevPos = new THREE.Vector3();
+        this.velocity = new THREE.Vector3();
+        this.worldPos = new THREE.Vector3();
+        hands.push(this);
+      },
+      tick: function (time, delta) {
+        if (!delta) return;
+        this.el.object3D.getWorldPosition(this.worldPos);
+        this.velocity.subVectors(this.worldPos, this.prevPos).divideScalar(delta / 1000);
+        this.prevPos.copy(this.worldPos);
+      }
+    });
+
+    AFRAME.registerComponent('gorilla-locomotion', {
+      init: function () {
+        this.rigVel = new THREE.Vector3();
+        this.raycaster = new THREE.Raycaster();
+        this.surfaces = [];
+      },
+      tick: function (time, delta) {
+        if (!delta) return;
+        const dt = Math.min(delta / 1000, 0.05);
+        
+        if (this.surfaces.length === 0) {
+          document.querySelectorAll('.surface').forEach(el => {
+            if (el.object3D) this.surfaces.push(el.object3D);
+          });
+        }
+
+        this.rigVel.y -= 9.8 * dt;
+
+        hands.forEach(hand => {
+          const dirs = [
+            new THREE.Vector3(0, -1, 0),
+            new THREE.Vector3(0, 0, -1),
+            new THREE.Vector3(0, 0, 1),
+            new THREE.Vector3(-1, 0, 0),
+            new THREE.Vector3(1, 0, 0)
+          ];
+
+          for (let dir of dirs) {
+            this.raycaster.set(hand.worldPos, dir);
+            this.raycaster.far = 0.09;
+            const hits = this.raycaster.intersectObjects(this.surfaces, true);
+
+            if (hits.length > 0) {
+              const speed = hand.velocity.length();
+              if (speed > 0.3) {
+                this.rigVel.x = -hand.velocity.x * 1.15;
+                this.rigVel.y = Math.max(-hand.velocity.y * 1.15, 0.5);
+                this.rigVel.z = -hand.velocity.z * 1.15;
+              } else {
+                this.rigVel.y = Math.max(0, this.rigVel.y);
+              }
+
+              if (speed > 2.2) {
+                spawnSplatter(hits[0].point);
+              }
+              break;
+            }
+          }
+        });
+
+        const pos = this.el.object3D.position;
+        pos.addScaledVector(this.rigVel, dt);
+
+        if (pos.y < 0) {
+          pos.y = 0;
+          this.rigVel.y = 0;
+          this.rigVel.x *= 0.85;
+          this.rigVel.z *= 0.85;
+        }
+      }
+    });
+
+    function spawnSplatter(point) {
+      const scene = document.querySelector('a-scene');
+      for (let i = 0; i < 6; i++) {
+        const drop = document.createElement('a-sphere');
+        drop.setAttribute('radius', 0.02 + Math.random() * 0.02);
+        drop.setAttribute('color', '#aa0000');
+        drop.setAttribute('position', `${point.x} ${point.y + 0.05} ${point.z}`);
+        
+        const targetX = point.x + (Math.random() - 0.5) * 0.6;
+        const targetY = Math.max(0.02, point.y + (Math.random() * 0.4));
+        const targetZ = point.z + (Math.random() - 0.5) * 0.6;
+
+        drop.setAttribute('animation', {
+          property: 'position',
+          to: `${targetX} ${targetY} ${targetZ}`,
+          dur: 350,
+          easing: 'easeOutQuad'
+        });
+
+        scene.appendChild(drop);
+        setTimeout(() => { if (drop.parentNode) drop.parentNode.removeChild(drop); }, 1500);
+      }
+    }
+  </script>
+</body>
+</html>
